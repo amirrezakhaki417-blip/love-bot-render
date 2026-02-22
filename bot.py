@@ -37,18 +37,16 @@ START_MESSAGE = (
 
 MORNING_MESSAGE = "صبح ات بخیرر جون دلمم🥹🫠🐣👧🏻🫀💋😘"
 
-NIGHT_MESSAGE = (
-    "خیلییی دوستت دارمم ، شب ات بخیر خوشگلمم🙃🌒💋😘\n"
-    "خوب بخوابی💙🌊"
-)
+GOOD_NIGHT_MESSAGE = """خیلییی دوستت دارمم ، شب ات بخیر خوشگلمم🙃🌒💋😘
+خوب بخوابی💙🌊"""
 
-ROUND_MESSAGES = [
-    "خیلی دوستت دارمم زندگیم❤️🍒",
-    "همیشه تو دلمی قشنگم 🫀✨",
-    "یه عالمه دوستت دارم 😘💞",
-    "با تو همه چی قشنگ‌تره 💖🌸",
-    "فقط مال منی ها 😌❤️",
-    "بودنت آرامشه 🫶🌊",
+LOVE_MESSAGES = [
+    "خیلییییی دوستت دارمم ماچ کردنیم🥹🫠❤️💋😘",
+    "نفسمم دوستت دارمم🙃🫀💋",
+    "الهیی دورت بگردم، دوستت دارمم🫠🐣👧🏻💋😘",
+    "زۆر خۆشم ئە‌وێیی خۆشەویستەکەم 🫀💋",
+    "خیلییی دوستت دارمم بشه کوشولوم🥹🫠🐣👧🏻🫀💋🫆",
+    "خیلیی دوستت دارمم زندگیم❤️🍒"
 ]
 
 # ================== USERS STORAGE ==================
@@ -61,13 +59,13 @@ def load_users():
     with open(USERS_FILE, "r") as f:
         return set(int(x.strip()) for x in f if x.strip())
 
-def save_user(user_id):
+def save_user(user_id: int):
     users = load_users()
     if user_id not in users:
         with open(USERS_FILE, "a") as f:
             f.write(f"{user_id}\n")
 
-def send_to_all(bot, text):
+def send_to_all(bot, text: str):
     for uid in load_users():
         try:
             bot.send_message(chat_id=uid, text=text)
@@ -76,10 +74,10 @@ def send_to_all(bot, text):
 
 # ================== TIME LOGIC ==================
 
-def is_quiet_hours(now):
+def is_quiet_hours(now: datetime):
     return 2 <= now.hour < 7
 
-def should_send_round(now):
+def should_send_round(now: datetime):
     return now.hour == now.minute
 
 # ================== SCHEDULER ==================
@@ -104,11 +102,11 @@ def scheduler_loop(bot):
             last_sent.add(key)
 
         elif now.hour == 23 and now.minute == 30:
-            send_to_all(bot, NIGHT_MESSAGE)
+            send_to_all(bot, GOOD_NIGHT_MESSAGE)
             last_sent.add(key)
 
         elif should_send_round(now):
-            send_to_all(bot, random.choice(ROUND_MESSAGES))
+            send_to_all(bot, random.choice(LOVE_MESSAGES))
             last_sent.add(key)
 
         time.sleep(20)
@@ -120,7 +118,7 @@ def start(update: Update, context: CallbackContext):
     save_user(user_id)
     update.message.reply_text(START_MESSAGE)
 
-# ================== BOT THREAD ==================
+# ================== BOT ==================
 
 def run_bot():
     updater = Updater(BOT_TOKEN, use_context=True)
@@ -130,14 +128,19 @@ def run_bot():
 
     updater.start_polling()
 
-    scheduler_loop(updater.bot)
+    scheduler_thread = threading.Thread(
+        target=scheduler_loop,
+        args=(updater.bot,),
+        daemon=True
+    )
+    scheduler_thread.start()
 
     updater.idle()
 
 # ================== MAIN ==================
 
 if __name__ == "__main__":
-    threading.Thread(target=run_bot).start()
+    threading.Thread(target=run_bot, daemon=True).start()
 
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
